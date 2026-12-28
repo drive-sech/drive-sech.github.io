@@ -11,7 +11,7 @@ const SITE = {
   desc: '경기도 광명시 밤일안로 37 · 대한예수교장로회 합동 · 담임 최수림 목사',
   address: '(우)14260 경기도 광명시 밤일안로 37',
   tel: '02-865-2049', fax: '02-865-2054', email: 'sepc.korea@gmail.com',
-  youtube: 'https://www.youtube.com/',
+  youtube: '', // 채널 주소를 받으면 넣는다. 비어 있으면 푸터에 링크가 나오지 않는다
 };
 const MENU = [
   { name: '예배 안내', href: '/worship/times/' },
@@ -19,6 +19,13 @@ const MENU = [
   { name: '말씀과 찬양', href: '/sermons/' },
   { name: '교회 소식', href: '/news/bulletin/' },
 ];
+const QUICK = [['예배시간', '/worship/times/'], ['오시는 길', '/worship/location/'], ['차량운행', '/worship/shuttle/'], ['온라인헌금', '/worship/offering/']];
+
+// 오늘의 큐티와 이번 주 암송. 아직 입력 시트가 없어 비워 둔다. 비어 있으면 "준비 중입니다"로 나온다.
+// SAMPLE=1 node build.mjs 로 만들면 시안의 자리 표시 문구가 들어간 화면을 볼 수 있다 (배포에는 쓰지 않는다).
+const SAMPLE = process.env.SAMPLE === '1';
+const QT = SAMPLE ? { date: '12월 13일 주일', ref: '마가복음 1:1-8', no: '1절', verse: '[오늘의 본문 첫 구절이 여기에 글자로 나옵니다]', question: '[큐티 담당이 시트에 적은 질문]' } : null;
+const MEMO = SAMPLE ? { ref: '시편 119:53', no: '53절', verse: '[이번 주 암송 구절이 여기에 글자로 나옵니다]' } : null;
 
 // ---------- 데이터 ----------
 function parseCSV(text) {
@@ -59,7 +66,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 function prepSermons(rows) {
   const list = rows
     .filter(r => r['날짜'] && r['제목'])
-    .map(r => ({ date: r['날짜'].replace(/\./g, '-'), kind: r['예배'] || '주일예배', title: r['제목'], scripture: r['성경본문'], preacher: r['설교자'], yt: ytId(r['유튜브'] || '') }))
+    .map(r => ({ date: r['날짜'].replace(/\./g, '-'), kind: r['예배'] || '주일예배', title: r['제목'], scripture: r['성경본문'], preacher: r['설교자'], yt: ytId(r['유튜브'] || ''), tags: (r['주제 키워드'] || '').split(/[,#]/).map(t => t.trim()).filter(Boolean), summary: (r['3줄 요약'] || '').split('\n').map(t => t.trim()).filter(Boolean) }))
     .sort((a, b) => b.date.localeCompare(a.date));
   const seen = {};
   for (const s of [...list].reverse()) { // 같은 날짜가 여러 개면 -2, -3을 붙인다
@@ -82,9 +89,9 @@ const MAP_URL = 'https://map.naver.com/p/search/%EA%B2%BD%EA%B8%B0%EB%8F%84%20%E
 // ---------- 화면 조각 ----------
 const fmtDate = d => { const [y, m, dd] = d.split('-'); return `${y}년 ${+m}월 ${+dd}일`; };
 const video = (id, title) => id
-  ? `<div class="video" data-yt="${id}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy"><button type="button" aria-label="${esc(title)} 영상 재생"><span class="play"></span></button></div>` : '';
+  ? `<div class="video" data-yt="${id}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()"><button type="button" aria-label="${esc(title)} 영상 재생"><span class="play"></span></button></div>` : '';
 
-const layout = ({ title, body, active = '', desc = SITE.desc }) => `<!doctype html>
+const layout = ({ title, body, active = '', desc = SITE.desc, home = false, hero = '' }) => `<!doctype html>
 <html lang="ko">
 <head>
 <meta charset="utf-8">
@@ -93,24 +100,28 @@ const layout = ({ title, body, active = '', desc = SITE.desc }) => `<!doctype ht
 <meta name="description" content="${esc(desc)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300..900&family=Noto+Serif+KR:wght@700;900&display=swap">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
-<body>
+<body${home ? ' class="home"' : ''}>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
-<header class="top">
-  <div class="wrap top-in">
-    <a class="mark" href="/">성은교회</a>
-    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav">메뉴</button>
-    <nav class="nav" id="nav" aria-label="주 메뉴">${MENU.map(m => `<a href="${m.href}"${active === m.name ? ' aria-current="page"' : ''}>${m.name}</a>`).join('')}</nav>
-  </div>
+<div class="gline"></div>
+<div class="sky">
+<header class="wrap top">
+  <a class="mark" href="/"><img src="/assets/img/logo.png" width="600" height="106" alt="내 아버지집 성은교회"></a>
+  <button class="menu-btn" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="nav"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <nav class="nav" id="nav" aria-label="주 메뉴">${MENU.map(m => `<a href="${m.href}"${active === m.name ? ' aria-current="page"' : ''}>${m.name}</a>`).join('')}</nav>
 </header>
+${hero}
+</div>
 <main id="main">${body}</main>
+<div class="gline"></div>
 <footer class="foot">
   <div class="wrap foot-in">
-    <p class="foot-name">대한예수교장로회 성은교회</p>
-    <address>${SITE.address}<br>전화 <a href="tel:${SITE.tel}">${SITE.tel}</a>, 팩스 ${SITE.fax}<br><a href="mailto:${SITE.email}">${SITE.email}</a></address>
+    <div class="foot-id"><p class="foot-name">성은교회</p><p class="foot-motto">복음 전하는 교회, 영혼 살리는 교회</p></div>
+    <nav class="foot-nav" aria-label="바로가기">${QUICK.map(([n, h]) => `<a href="${h}">${n}</a>`).join('')}</nav>
+    <address>경기도 광명시 밤일안로 37<br><span>전화 <a href="tel:${SITE.tel}">${SITE.tel}</a> · 팩스 ${SITE.fax}</span><span class="pc"> · </span><span>이메일 <a href="mailto:${SITE.email}">${SITE.email}</a></span></address>
+    ${SITE.youtube ? `<a class="foot-yt" href="${SITE.youtube}" target="_blank" rel="noopener">성은교회 유튜브 채널 →</a>` : ''}
   </div>
 </footer>
 <script src="/assets/site.js"></script>
@@ -124,44 +135,76 @@ const sermonRow = s => `<li><a class="row" href="/sermons/${s.slug}/">
 </a></li>`;
 
 // ---------- 페이지 ----------
-function home(sermons) {
-  const [latest, ...rest] = sermons;
-  return layout({ body: `
-<section class="hero">
-  <div class="wrap hero-in">
-    <div class="hero-words">
-      <h1>아름다운<br>내 아버지 집</h1>
-      <p>경기도 광명시 밤일안로 37<br>대한예수교장로회(합동) 성은교회</p>
+const refMark = r => esc(r).replace(/:/g, '<i>:</i>');
+const passage = (p, soon) => p
+  ? `<h2 class="ref">${refMark(p.ref)}</h2>
+        <div class="quote" aria-hidden="true">“</div>
+        <p class="verse"><b>${esc(p.no)}</b> ${esc(p.verse)}</p>${p.question ? `
+        <div class="ask"><p>묵상 질문</p><p>${esc(p.question)}</p></div>` : ''}`
+  : `<h2 class="ref">준비 중입니다</h2>
+        <p class="verse">${soon}</p>`;
+
+const todayHero = () => `<section class="wrap today" aria-label="오늘의 큐티와 이번 주 암송">
+    <h1 class="sr">성은교회</h1>
+    <div class="utabs" role="tablist" aria-label="큐티와 암송">
+      <button type="button" role="tab" id="tab-qt" aria-controls="qt" aria-selected="true">오늘의 큐티</button>
+      <button type="button" role="tab" id="tab-memo" aria-controls="memo" aria-selected="false" tabindex="-1">이번 주 암송</button>
     </div>
-    <article class="this-week">
-      <h2>이번 주일 설교</h2>
-      ${video(latest.yt, latest.title)}
-      <p class="tw-date"><time datetime="${latest.date}">${fmtDate(latest.date)}</time></p>
-      <h3><a href="/sermons/${latest.slug}/">${esc(latest.title)}</a></h3>
-      <p class="tw-sub">${esc(latest.scripture)}${latest.preacher ? `<br>${esc(latest.preacher)}` : ''}</p>
-    </article>
+    <div class="panel on" id="qt">
+        <p class="eyebrow"><span class="pc">오늘의 큐티</span>${QT ? `<span class="day">${esc(QT.date)}</span>` : ''}</p>
+        ${passage(QT, '날짜에 맞는 큐티 본문과 묵상 질문이 이 자리에 나옵니다.')}
+    </div>
+    <div class="panel memo" id="memo">
+        <p class="eyebrow"><span class="pc">이번 주 암송</span></p>
+        ${passage(MEMO, '이번 주에 함께 외울 말씀이 이 자리에 나옵니다.')}
+    </div>
+  </section>`;
+
+// 가장 최근 설교가 7일 안의 것일 때만 "이번 주 말씀"이라고 부른다
+const isThisWeek = d => Date.now() - Date.parse(`${d}T00:00:00+09:00`) < 8 * 864e5;
+
+function home(sermons) {
+  const s = sermons[0];
+  return layout({ home: true, hero: todayHero(), body: `
+<section class="band">
+  <div class="wrap">
+    <h2 class="sec"><span class="num" aria-hidden="true">01</span>${isThisWeek(s.date) ? '이번 주 말씀' : '최근 말씀'}</h2>
+    <div class="word">
+      ${video(s.yt, s.title)}
+      <div class="word-txt">
+        <p class="kind">${s.kind === '주일예배' ? '주일 설교' : esc(s.kind)} · <time datetime="${s.date}">${fmtDate(s.date)}</time></p>
+        <h3><a href="/sermons/${s.slug}/">${esc(s.title)}</a></h3>
+        <p class="by">${[s.scripture, s.preacher].filter(Boolean).map(esc).join(' · ')}</p>
+        ${s.tags.length ? `<p class="tags">${s.tags.map(t => `<span># ${esc(t)}</span>`).join('')}</p>` : ''}
+        ${s.summary.length ? `<div class="sum"><p>3줄 요약</p><ol>${s.summary.map(t => `<li>${esc(t)}</li>`).join('')}</ol></div>` : ''}
+        <a class="btn soft" href="/sermons/">지난 설교 보기</a>
+      </div>
+    </div>
   </div>
 </section>
-<section class="wrap visit">
-  <div>
-    <h2>예배 시간</h2>
-    <table class="times">
-      <tbody>${WORSHIP.map(([n, t]) => `<tr><th scope="row">${n}</th><td>${t}</td></tr>`).join('')}</tbody>
-    </table>
-    <a class="text-link" href="/worship/times/">교회학교와 부서별 예배 시간</a>
+<section class="band ivory">
+  <div class="wrap">
+    <h2 class="sec"><span class="num" aria-hidden="true">02</span>교회 소식과 찬양</h2>
+    <div class="tiles">
+      <a class="tile album" href="/news/album/"><img src="/assets/img/church.jpg" alt="" loading="lazy"><span class="cap"><b>교회 앨범</b></span></a>
+      <a class="tile bulletin" href="/news/bulletin/"><span class="cap"><b>주보</b></span></a>
+      <a class="tile choir" href="/choir/"><span class="cap"><b>찬양대</b></span></a>
+      <a class="tile praise" href="/praise/"><span class="cap"><b>찬양팀</b></span></a>
+    </div>
   </div>
-  <div>
-    <h2>오시는 길</h2>
-    <p class="addr">경기도 광명시 밤일안로 37<br>(하안동 876-1)</p>
-    <p>전화 <a href="tel:${SITE.tel}">${SITE.tel}</a></p>
-    <p class="links"><a class="btn" href="${MAP_URL}" target="_blank" rel="noopener">네이버 지도에서 보기</a><a class="text-link" href="/worship/shuttle/">교회 차량 운행 안내</a></p>
-  </div>
-</section>
-<section class="wrap recent">
-  <div class="sec-head"><h2>지난 설교</h2><a class="text-link" href="/sermons/">설교 전체 보기</a></div>
-  <ol class="rows">${rest.slice(0, 5).map(sermonRow).join('')}</ol>
 </section>` });
 }
+
+// 예배시간·오시는 길: 예전 첫 화면에 있던 내용을 각 페이지로 옮겼다
+const timesPage = () => layout({ title: '예배시간', active: '예배 안내', body: `
+<section class="wrap page"><h1 class="page-title">예배시간</h1>
+  <table class="times"><tbody>${WORSHIP.map(([n, t]) => `<tr><th scope="row">${n}</th><td>${t}</td></tr>`).join('')}</tbody></table>
+  <p class="lead">교회학교와 부서별 예배 시간은 다음 단계에서 채웁니다.</p></section>` });
+const locationPage = () => layout({ title: '오시는 길', active: '예배 안내', body: `
+<section class="wrap page"><h1 class="page-title">오시는 길</h1>
+  <p class="addr">경기도 광명시 밤일안로 37<br>(하안동 876-1)</p>
+  <p>전화 <a href="tel:${SITE.tel}">${SITE.tel}</a></p>
+  <p class="links"><a class="btn" href="${MAP_URL}" target="_blank" rel="noopener">네이버 지도에서 보기</a><a class="text-link" href="/worship/shuttle/">교회 차량 운행 안내</a></p></section>` });
 
 function sermonList(sermons) {
   const data = sermons.map(s => ({ d: s.date, k: s.kind, t: s.title, s: s.scripture, p: s.preacher, u: s.slug }));
@@ -212,8 +255,10 @@ await fs.cp(path.join(ROOT, 'assets'), path.join(DIST, 'assets'), { recursive: t
 await write('index.html', home(sermons));
 await write('sermons/index.html', sermonList(sermons));
 for (let i = 0; i < sermons.length; i++) await write(`sermons/${sermons[i].slug}/index.html`, sermonPage(sermons[i], sermons[i + 1], sermons[i - 1]));
-for (const [p, t, a] of [['worship/times', '예배시간', '예배 안내'], ['worship/location', '오시는 길', '예배 안내'], ['worship/shuttle', '차량운행', '예배 안내'], ['worship/offering', '온라인헌금', '예배 안내'], ['about/people', '섬기는이들', '교회 소개'], ['news/bulletin', '교회주보', '교회 소식'], ['news/album', '교회앨범', '교회 소식']])
+for (const [p, t, a] of [['worship/shuttle', '차량운행', '예배 안내'], ['worship/offering', '온라인헌금', '예배 안내'], ['about/people', '섬기는이들', '교회 소개'], ['news/bulletin', '교회주보', '교회 소식'], ['news/album', '교회앨범', '교회 소식'], ['choir', '찬양대', '말씀과 찬양'], ['praise', '찬양팀', '말씀과 찬양']])
   await write(`${p}/index.html`, placeholder(t, a));
+await write('worship/times/index.html', timesPage());
+await write('worship/location/index.html', locationPage());
 await write('404.html', layout({ title: '페이지를 찾을 수 없습니다', body: `<section class="wrap page"><h1 class="page-title">페이지를 찾을 수 없습니다</h1><p class="lead">주소가 바뀌었거나 없는 페이지입니다.</p><p><a class="text-link" href="/">처음 화면으로</a></p></section>` }));
 await write('.nojekyll', '');
 if (process.env.SITE_DOMAIN) await write('CNAME', process.env.SITE_DOMAIN);

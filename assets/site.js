@@ -2,6 +2,18 @@
 const btn = document.querySelector('.menu-btn'), nav = document.getElementById('nav');
 btn?.addEventListener('click', () => { const open = nav.classList.toggle('open'); btn.setAttribute('aria-expanded', open); });
 
+// 휴대폰 첫 화면: 오늘의 큐티 / 이번 주 암송 탭 (좌우 화살표 키도 된다)
+const utabs = [...document.querySelectorAll('.utabs button')];
+const pick = b => utabs.forEach(t => {
+  const on = t === b;
+  t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+  document.getElementById(t.getAttribute('aria-controls')).classList.toggle('on', on);
+});
+utabs.forEach((b, i) => {
+  b.addEventListener('click', () => pick(b));
+  b.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const n = utabs[1 - i]; pick(n); n.focus(); } });
+});
+
 // 유튜브: 재생 버튼을 누를 때 영상을 불러온다 (페이지가 빨리 뜨도록)
 document.addEventListener('click', e => {
   const v = e.target.closest('.video'); if (!v || v.querySelector('iframe')) return;
