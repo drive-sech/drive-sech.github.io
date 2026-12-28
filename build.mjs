@@ -11,7 +11,7 @@ const SITE = {
   desc: '경기도 광명시 밤일안로 37 · 대한예수교장로회 합동 · 담임 최수림 목사',
   address: '(우)14260 경기도 광명시 밤일안로 37',
   tel: '02-865-2049', fax: '02-865-2054', email: 'sepc.korea@gmail.com',
-  youtube: '', // 채널 주소를 받으면 넣는다. 비어 있으면 푸터에 링크가 나오지 않는다
+  youtube: 'https://www.youtube.com/@sungeun.church',
 };
 const MENU = [
   { name: '예배 안내', href: '/worship/times/' },
@@ -83,6 +83,11 @@ const WORSHIP = [
   ['수요예배', '수요일 오후 8:00'],
   ['금요성령집회', '금요일 오후 8:30'],
   ['새벽기도회', '월–금 오전 6:00'],
+];
+// 앨범: 드라이브를 연결하기 전까지 여기에 적는다. 맨 위 앨범이 첫 화면에 나온다
+const ALBUMS = [
+  { name: '25년 봄대청소', photos: [['album-cleaning-1.jpg', '식당 의자를 올리고 바닥을 닦는 교인들'], ['album-cleaning-2.jpg', '주차장을 물청소하는 교인들']] },
+  { name: '주방봉사', photos: [['album-kitchen.jpg', '주방에서 음식을 준비하는 교인들']] },
 ];
 const MAP_URL = 'https://map.naver.com/p/search/%EA%B2%BD%EA%B8%B0%EB%8F%84%20%EA%B4%91%EB%AA%85%EC%8B%9C%20%EB%B0%A4%EC%9D%BC%EC%95%88%EB%A1%9C%2037';
 
@@ -186,8 +191,8 @@ function home(sermons) {
   <div class="wrap">
     <h2 class="sec"><span class="num" aria-hidden="true">02</span>교회 소식과 찬양</h2>
     <div class="tiles">
-      <a class="tile album" href="/news/album/"><img src="/assets/img/church.jpg" alt="" loading="lazy"><span class="cap"><b>교회 앨범</b></span></a>
-      <a class="tile bulletin" href="/news/bulletin/"><span class="cap"><b>주보</b></span></a>
+      <a class="tile album" href="/news/album/"><img src="/assets/img/${ALBUMS[0].photos[0][0]}" alt="${ALBUMS[0].photos[0][1]}" loading="lazy"><span class="cap"><span>최근 앨범</span><b>${ALBUMS[0].name}</b></span></a>
+      <a class="tile bulletin" href="/news/bulletin/"><img src="/assets/img/bulletin.jpg" alt="" loading="lazy"><span class="cap"><b>주보</b></span></a>
       <a class="tile choir" href="/choir/"><span class="cap"><b>찬양대</b></span></a>
       <a class="tile praise" href="/praise/"><span class="cap"><b>찬양팀</b></span></a>
     </div>
@@ -200,6 +205,13 @@ const timesPage = () => layout({ title: '예배시간', active: '예배 안내',
 <section class="wrap page"><h1 class="page-title">예배시간</h1>
   <table class="times"><tbody>${WORSHIP.map(([n, t]) => `<tr><th scope="row">${n}</th><td>${t}</td></tr>`).join('')}</tbody></table>
   <p class="lead">교회학교와 부서별 예배 시간은 다음 단계에서 채웁니다.</p></section>` });
+const albumPage = () => layout({ title: '교회앨범', active: '교회 소식', body: `
+<section class="wrap page"><h1 class="page-title">교회앨범</h1>
+  ${ALBUMS.map(a => `<h2 class="year">${a.name}</h2><div class="photos">${a.photos.map(([f, alt]) => `<img src="/assets/img/${f}" width="480" height="480" alt="${alt}" loading="lazy">`).join('')}</div>`).join('')}</section>` });
+const bulletinPage = () => layout({ title: '교회주보', active: '교회 소식', body: `
+<section class="wrap page"><h1 class="page-title">교회주보</h1>
+  <a href="/assets/img/bulletin.jpg"><img class="sheet" src="/assets/img/bulletin.jpg" width="600" height="853" alt="주보 안내면: 교회 비전, 섬기는 이들, 예배 안내, 찾아오시는 길"></a>
+  <p class="lead">주보를 누르면 사진만 크게 볼 수 있습니다.</p></section>` });
 const locationPage = () => layout({ title: '오시는 길', active: '예배 안내', body: `
 <section class="wrap page"><h1 class="page-title">오시는 길</h1>
   <p class="addr">경기도 광명시 밤일안로 37<br>(하안동 876-1)</p>
@@ -255,9 +267,11 @@ await fs.cp(path.join(ROOT, 'assets'), path.join(DIST, 'assets'), { recursive: t
 await write('index.html', home(sermons));
 await write('sermons/index.html', sermonList(sermons));
 for (let i = 0; i < sermons.length; i++) await write(`sermons/${sermons[i].slug}/index.html`, sermonPage(sermons[i], sermons[i + 1], sermons[i - 1]));
-for (const [p, t, a] of [['worship/shuttle', '차량운행', '예배 안내'], ['worship/offering', '온라인헌금', '예배 안내'], ['about/people', '섬기는이들', '교회 소개'], ['news/bulletin', '교회주보', '교회 소식'], ['news/album', '교회앨범', '교회 소식'], ['choir', '찬양대', '말씀과 찬양'], ['praise', '찬양팀', '말씀과 찬양']])
+for (const [p, t, a] of [['worship/shuttle', '차량운행', '예배 안내'], ['worship/offering', '온라인헌금', '예배 안내'], ['about/people', '섬기는이들', '교회 소개'], ['choir', '찬양대', '말씀과 찬양'], ['praise', '찬양팀', '말씀과 찬양']])
   await write(`${p}/index.html`, placeholder(t, a));
 await write('worship/times/index.html', timesPage());
+await write('news/album/index.html', albumPage());
+await write('news/bulletin/index.html', bulletinPage());
 await write('worship/location/index.html', locationPage());
 await write('404.html', layout({ title: '페이지를 찾을 수 없습니다', body: `<section class="wrap page"><h1 class="page-title">페이지를 찾을 수 없습니다</h1><p class="lead">주소가 바뀌었거나 없는 페이지입니다.</p><p><a class="text-link" href="/">처음 화면으로</a></p></section>` }));
 await write('.nojekyll', '');
