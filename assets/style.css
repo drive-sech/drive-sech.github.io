@@ -142,6 +142,13 @@ body:not(.home) .sky{background-image:url(img/sky-plain.jpg);background-position
 .pager a:hover{color:var(--point)}
 .pager .r{text-align:right}
 
+/* 찬양 */
+.tile .play{top:40%;width:44px;height:44px;margin:-22px 0 0 -22px}
+.tile .play::after{left:17px;top:13px;border-left-width:14px;border-top-width:9px;border-bottom-width:9px}
+.now{margin:14px 0 40px;color:var(--muted)}
+.now b{font-family:var(--serif);font-size:1.5rem;color:var(--ink)}
+.year+.rows{margin-bottom:28px}
+
 /* 앨범, 주보 */
 .photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
 .photos img{width:100%;height:auto;border-radius:18px}

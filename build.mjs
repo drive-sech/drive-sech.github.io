@@ -76,6 +76,12 @@ function prepSermons(rows) {
   return list;
 }
 
+// 찬양대, 찬양팀 영상 목록 (data/choir.csv, data/praise.csv). 가장 최근 영상이 첫 화면에 나온다
+const prepSongs = (rows, title, sub) => rows
+  .map(r => ({ date: (r['날짜'] || '').replace(/\./g, '-'), title: r[title], sub: r[sub], yt: ytId(r['유튜브'] || '') }))
+  .filter(v => v.date && v.title && v.yt)
+  .sort((a, b) => b.date.localeCompare(a.date));
+
 // ---------- 고정 정보 (나중에 시트로 옮길 수 있음) ----------
 const WORSHIP = [
   ['주일 1부 예배', '주일 오전 9:00'],
@@ -165,10 +171,12 @@ const todayHero = () => `<section class="wrap today" aria-label="오늘의 큐�
     </div>
   </section>`;
 
+const tileThumb = v => v ? `<img src="https://i.ytimg.com/vi/${v.yt}/mqdefault.jpg" alt="" loading="lazy" onerror="this.remove()"><span class="play"></span>` : '';
+
 // 가장 최근 설교가 7일 안의 것일 때만 "이번 주 말씀"이라고 부른다
 const isThisWeek = d => Date.now() - Date.parse(`${d}T00:00:00+09:00`) < 8 * 864e5;
 
-function home(sermons) {
+function home(sermons, choir, praise) {
   const s = sermons[0];
   return layout({ home: true, hero: todayHero(), body: `
 <section class="band">
@@ -193,8 +201,8 @@ function home(sermons) {
     <div class="tiles">
       <a class="tile album" href="/news/album/"><img src="/assets/img/${ALBUMS[0].photos[0][0]}" alt="${ALBUMS[0].photos[0][1]}" loading="lazy"><span class="cap"><span>최근 앨범</span><b>${ALBUMS[0].name}</b></span></a>
       <a class="tile bulletin" href="/news/bulletin/"><img src="/assets/img/bulletin.jpg" alt="" loading="lazy"><span class="cap"><b>주보</b></span></a>
-      <a class="tile choir" href="/choir/"><span class="cap"><b>찬양대</b></span></a>
-      <a class="tile praise" href="/praise/"><span class="cap"><b>찬양팀</b></span></a>
+      <a class="tile choir" href="/choir/">${tileThumb(choir[0])}<span class="cap"><b>찬양대</b></span></a>
+      <a class="tile praise" href="/praise/">${tileThumb(praise[0])}<span class="cap"><b>찬양팀</b></span></a>
     </div>
   </div>
 </section>` });
@@ -212,6 +220,13 @@ const bulletinPage = () => layout({ title: '교회주보', active: '교회 소�
 <section class="wrap page"><h1 class="page-title">교회주보</h1>
   <a href="/assets/img/bulletin.jpg"><img class="sheet" src="/assets/img/bulletin.jpg" width="600" height="853" alt="주보 안내면: 교회 비전, 섬기는 이들, 예배 안내, 찾아오시는 길"></a>
   <p class="lead">주보를 누르면 사진만 크게 볼 수 있습니다.</p></section>` });
+const songPage = (title, list) => layout({ title, active: '말씀과 찬양', body: `
+<section class="wrap page"><h1 class="page-title">${title}</h1>
+  ${video(list[0].yt, list[0].title)}
+  <p class="now"><b>${esc(list[0].title)}</b><br>${esc(list[0].sub)}, ${fmtDate(list[0].date)}</p>
+  ${list.length > 1 ? `<h2 class="year">지난 찬양</h2>
+  <ol class="rows">${list.slice(1).map(v => `<li><a class="row" href="https://www.youtube.com/watch?v=${v.yt}" target="_blank" rel="noopener"><time datetime="${v.date}">${+v.date.slice(5, 7)}.${v.date.slice(8)}</time><span class="row-main"><span class="row-title">${esc(v.title)}</span><span class="row-sub">${esc(v.sub)}</span></span></a></li>`).join('')}</ol>` : ''}
+  <p><a class="text-link" href="${SITE.youtube}" target="_blank" rel="noopener">유튜브 채널에서 더 보기</a></p></section>` });
 const locationPage = () => layout({ title: '오시는 길', active: '예배 안내', body: `
 <section class="wrap page"><h1 class="page-title">오시는 길</h1>
   <p class="addr">경기도 광명시 밤일안로 37<br>(하안동 876-1)</p>
@@ -262,14 +277,18 @@ async function write(rel, html) {
 }
 
 const sermons = prepSermons(await loadCSV('SERMONS_CSV_URL', 'sermons.csv'));
+const choir = prepSongs(await loadCSV('CHOIR_CSV_URL', 'choir.csv'), '곡명', '찬양대');
+const praise = prepSongs(await loadCSV('PRAISE_CSV_URL', 'praise.csv'), '팀', '예배');
 await fs.rm(DIST, { recursive: true, force: true });
 await fs.cp(path.join(ROOT, 'assets'), path.join(DIST, 'assets'), { recursive: true });
-await write('index.html', home(sermons));
+await write('index.html', home(sermons, choir, praise));
 await write('sermons/index.html', sermonList(sermons));
 for (let i = 0; i < sermons.length; i++) await write(`sermons/${sermons[i].slug}/index.html`, sermonPage(sermons[i], sermons[i + 1], sermons[i - 1]));
-for (const [p, t, a] of [['worship/shuttle', '차량운행', '예배 안내'], ['worship/offering', '온라인헌금', '예배 안내'], ['about/people', '섬기는이들', '교회 소개'], ['choir', '찬양대', '말씀과 찬양'], ['praise', '찬양팀', '말씀과 찬양']])
+for (const [p, t, a] of [['worship/shuttle', '차량운행', '예배 안내'], ['worship/offering', '온라인헌금', '예배 안내'], ['about/people', '섬기는이들', '교회 소개']])
   await write(`${p}/index.html`, placeholder(t, a));
 await write('worship/times/index.html', timesPage());
+await write('choir/index.html', choir.length ? songPage('찬양대', choir) : placeholder('찬양대', '말씀과 찬양'));
+await write('praise/index.html', praise.length ? songPage('찬양팀', praise) : placeholder('찬양팀', '말씀과 찬양'));
 await write('news/album/index.html', albumPage());
 await write('news/bulletin/index.html', bulletinPage());
 await write('worship/location/index.html', locationPage());
