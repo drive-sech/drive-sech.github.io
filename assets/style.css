@@ -39,6 +39,7 @@ body:not(.home) .sky{background-image:url(img/sky-plain.jpg);background-position
 .day{margin-left:12px;font-weight:500;letter-spacing:0;color:var(--muted)}
 .ref{margin-bottom:6px;font-family:var(--serif);font-size:clamp(56px,7.2vw,92px);font-weight:900;letter-spacing:-.05em;line-height:1}
 .memo .ref{font-size:clamp(32px,3.75vw,48px);line-height:1.05}
+.ref span{white-space:nowrap}
 .ref i{font-style:normal;color:var(--point)}
 .quote{font-family:var(--serif);font-size:120px;font-weight:900;color:var(--point);opacity:.28;line-height:.7;height:.42em;margin-bottom:-2px;user-select:none}
 .verse{font-size:17px;line-height:1.75;text-wrap:balance}
