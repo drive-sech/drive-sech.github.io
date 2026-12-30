@@ -21,10 +21,12 @@ const MENU = [
 ];
 const QUICK = [['예배시간', '/worship/times/'], ['오시는 길', '/worship/location/'], ['차량운행', '/worship/shuttle/'], ['온라인헌금', '/worship/offering/']];
 
-// 오늘의 큐티와 이번 주 암송. 아직 입력 시트가 없어 비워 둔다. 비어 있으면 "준비 중입니다"로 나온다.
+// 이번 주 암송. 아직 입력 시트가 없어 비워 둔다. 비어 있으면 "준비 중입니다"로 나온다.
 // SAMPLE=1 node build.mjs 로 만들면 시안의 자리 표시 문구가 들어간 화면을 볼 수 있다 (배포에는 쓰지 않는다).
 const SAMPLE = process.env.SAMPLE === '1';
-const QT = SAMPLE ? { date: '12월 13일 주일', ref: '마가복음 1:1-8', no: '1절', verse: '[오늘의 본문 첫 구절이 여기에 글자로 나옵니다]', question: '[큐티 담당이 시트에 적은 질문]' } : null;
+// 오늘의 큐티: 매일성경 읽기표의 날짜와 본문 범위만 data/qt.csv에 둔다.
+// 성경 본문과 해설은 저작권이 있어 싣지 않고 매일성경 페이지로 연결한다.
+const QT_URL = 'https://sum.su.or.kr:8888/bible/today';
 const MEMO = SAMPLE ? { ref: '시편 119:53', no: '53절', verse: '[이번 주 암송 구절이 여기에 글자로 나옵니다]' } : null;
 
 // ---------- 데이터 ----------
@@ -146,7 +148,7 @@ const sermonRow = s => `<li><a class="row" href="/sermons/${s.slug}/">
 </a></li>`;
 
 // ---------- 페이지 ----------
-const refMark = r => esc(r).replace(/:/g, '<i>:</i>');
+const refMark = r => esc(r).replace(/\d.*$/, '<span>$&</span>').replace(/:/g, '<i>:</i>');
 const passage = (p, soon) => p
   ? `<h2 class="ref">${refMark(p.ref)}</h2>
         <div class="quote" aria-hidden="true">“</div>
@@ -155,15 +157,27 @@ const passage = (p, soon) => p
   : `<h2 class="ref">준비 중입니다</h2>
         <p class="verse">${soon}</p>`;
 
-const todayHero = () => `<section class="wrap today" aria-label="오늘의 큐티와 이번 주 암송">
+// 한국 날짜 (YYYY-MM-DD)
+const kstDate = (t = Date.now()) => new Date(t + 9 * 36e5).toISOString().slice(0, 10);
+const dayLabel = d => `${+d.slice(5, 7)}월 ${+d.slice(8)}일 ${'일월화수목금토'[new Date(d).getUTCDay()]}요일`;
+// 만든 날의 본문을 먼저 넣어 두고, 화면을 열 때 site.js가 그날 본문으로 바꾼다
+const qtPanel = qt => {
+  const d = kstDate(), days = Object.fromEntries(Object.entries(qt).filter(([k]) => k >= kstDate(Date.now() - 864e5)));
+  return `<p class="eyebrow"><span class="pc">오늘의 큐티</span><span class="day" id="qt-day">${dayLabel(d)}</span></p>
+        <h2 class="ref" id="qt-ref">${refMark(qt[d] || '오늘의 말씀')}</h2>
+        <p class="verse">매일성경 순서를 따라 함께 묵상합니다.</p>
+        <p><a class="btn" href="${QT_URL}" target="_blank" rel="noopener">매일성경에서 본문과 해설 읽기</a></p>
+        <script>window.QT=${JSON.stringify(days).replace(/</g, '\\u003c')};</script>`;
+};
+
+const todayHero = qt => `<section class="wrap today" aria-label="오늘의 큐티와 이번 주 암송">
     <h1 class="sr">성은교회</h1>
     <div class="utabs" role="tablist" aria-label="큐티와 암송">
       <button type="button" role="tab" id="tab-qt" aria-controls="qt" aria-selected="true">오늘의 큐티</button>
       <button type="button" role="tab" id="tab-memo" aria-controls="memo" aria-selected="false" tabindex="-1">이번 주 암송</button>
     </div>
     <div class="panel on" id="qt">
-        <p class="eyebrow"><span class="pc">오늘의 큐티</span>${QT ? `<span class="day">${esc(QT.date)}</span>` : ''}</p>
-        ${passage(QT, '날짜에 맞는 큐티 본문과 묵상 질문이 이 자리에 나옵니다.')}
+        ${qtPanel(qt)}
     </div>
     <div class="panel memo" id="memo">
         <p class="eyebrow"><span class="pc">이번 주 암송</span></p>
@@ -176,9 +190,9 @@ const tileThumb = v => v ? `<img src="https://i.ytimg.com/vi/${v.yt}/mqdefault.j
 // 가장 최근 설교가 7일 안의 것일 때만 "이번 주 말씀"이라고 부른다
 const isThisWeek = d => Date.now() - Date.parse(`${d}T00:00:00+09:00`) < 8 * 864e5;
 
-function home(sermons, choir, praise) {
+function home(sermons, choir, praise, qt) {
   const s = sermons[0];
-  return layout({ home: true, hero: todayHero(), body: `
+  return layout({ home: true, hero: todayHero(qt), body: `
 <section class="band">
   <div class="wrap">
     <h2 class="sec"><span class="num" aria-hidden="true">01</span>${isThisWeek(s.date) ? '이번 주 말씀' : '최근 말씀'}</h2>
@@ -279,9 +293,10 @@ async function write(rel, html) {
 const sermons = prepSermons(await loadCSV('SERMONS_CSV_URL', 'sermons.csv'));
 const choir = prepSongs(await loadCSV('CHOIR_CSV_URL', 'choir.csv'), '곡명', '찬양대');
 const praise = prepSongs(await loadCSV('PRAISE_CSV_URL', 'praise.csv'), '팀', '예배');
+const qt = Object.fromEntries((await loadCSV('QT_CSV_URL', 'qt.csv')).filter(r => r['날짜'] && r['본문']).map(r => [r['날짜'], r['본문']]));
 await fs.rm(DIST, { recursive: true, force: true });
 await fs.cp(path.join(ROOT, 'assets'), path.join(DIST, 'assets'), { recursive: true });
-await write('index.html', home(sermons, choir, praise));
+await write('index.html', home(sermons, choir, praise, qt));
 await write('sermons/index.html', sermonList(sermons));
 for (let i = 0; i < sermons.length; i++) await write(`sermons/${sermons[i].slug}/index.html`, sermonPage(sermons[i], sermons[i + 1], sermons[i - 1]));
 for (const [p, t, a] of [['worship/shuttle', '차량운행', '예배 안내'], ['worship/offering', '온라인헌금', '예배 안내'], ['about/people', '섬기는이들', '교회 소개']])

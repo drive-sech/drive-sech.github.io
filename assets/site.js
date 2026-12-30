@@ -14,6 +14,17 @@ utabs.forEach((b, i) => {
   b.addEventListener('keydown', e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const n = utabs[1 - i]; pick(n); n.focus(); } });
 });
 
+// 오늘의 큐티: 한국 날짜에 맞는 본문으로 바꾼다. 켜 둔 화면을 다시 볼 때도 확인한다
+if (window.QT) {
+  const showQt = () => {
+    const k = new Date(Date.now() + 9 * 36e5), d = k.toISOString().slice(0, 10);
+    document.getElementById('qt-day').textContent = `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${'일월화수목금토'[k.getUTCDay()]}요일`;
+    document.getElementById('qt-ref').innerHTML = (QT[d] || '오늘의 말씀').replace(/[&<>]/g, '').replace(/\d.*$/, '<span>$&</span>').replace(/:/g, '<i>:</i>');
+  };
+  showQt();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) showQt(); });
+}
+
 // 유튜브: 재생 버튼을 누를 때 영상을 불러온다 (페이지가 빨리 뜨도록)
 document.addEventListener('click', e => {
   const v = e.target.closest('.video'); if (!v || v.querySelector('iframe')) return;
